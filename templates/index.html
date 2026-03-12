@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>CryptoVault — AES-256-GCM Encryption Suite</title>
+<style>
+/* ─── Reset & Base ─────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#08090f;--bg2:#0e1017;--bg3:#141620;--bg4:#1c1f2e;
+  --border:#2a2d3e;--border2:#353850;
+  --text:#e2e4f0;--text2:#9096b4;--text3:#5c6080;
+  --cyan:#00d4ff;--cyan2:#00a8cc;--cyan3:rgba(0,212,255,.12);
+  --green:#00ff9d;--green2:#00cc7d;--green3:rgba(0,255,157,.1);
+  --purple:#a855f7;--purple2:#7c3aed;--purple3:rgba(168,85,247,.12);
+  --red:#ff4757;--red2:#cc1f2f;--red3:rgba(255,71,87,.12);
+  --yellow:#ffd444;--yellow3:rgba(255,212,68,.1);
+  --orange:#ff8c42;
+  --glow-cyan:0 0 20px rgba(0,212,255,.4),0 0 40px rgba(0,212,255,.15);
+  --glow-green:0 0 20px rgba(0,255,157,.4);
+  --glow-purple:0 0 20px rgba(168,85,247,.4);
+  --radius:10px;--radius-lg:16px;
+  --font:'Segoe UI',system-ui,sans-serif;
+  --mono:'Consolas','Fira Code',monospace;
+}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;display:flex;flex-direction:column}
+
+/* ─── Scrollbar ────────────────────────────────────────────────────── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--cyan2)}
+
+/* ─── Header ───────────────────────────────────────────────────────── */
+#header{
+  height:54px;min-height:54px;background:var(--bg2);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 20px;gap:16px;position:relative;z-index:100;
+  flex-shrink:0;
+}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo-icon{
+  width:34px;height:34px;background:linear-gradient(135deg,var(--cyan),var(--purple));
+  border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;
+  box-shadow:var(--glow-cyan);flex-shrink:0;
+}
+.logo-text{font-size:18px;font-weight:700;letter-spacing:-.3px;background:linear-gradient(135deg,var(--cyan),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.logo-sub{font-size:10px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-top:1px}
+.header-spacer{flex:1}
+.header-badge{
+  display:flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border);
+  border-radius:20px;padding:5px 12px;font-size:11px;color:var(--text2);
+}
+.badge-dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:var(--glow-green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.header-time{font-size:11px;color:var(--text3);font-family:var(--mono);min-width:80px;text-align:right}
+
+/* ─── Layout ───────────────────────────────────────────────────────── */
+#layout{display:flex;flex:1;overflow:hidden}
+
+/* ─── Sidebar ──────────────────────────────────────────────────────── */
+#sidebar{
+  width:68px;background:var(--bg2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:4px;flex-shrink:0;overflow:hidden;
+  transition:width .3s cubic-bezier(.4,0,.2,1);
+}
+#sidebar.expanded{width:220px}
+.nav-item{
+  position:relative;width:48px;height:48px;border-radius:var(--radius);display:flex;align-items:center;
+  justify-content:center;cursor:pointer;transition:all .2s;color:#c8cde0;border:1px solid transparent;
+  flex-shrink:0;overflow:hidden;
+}
+#sidebar.expanded .nav-item{width:196px;justify-content:flex-start;padding:0 14px;gap:12px}
+.nav-item:hover{color:#e2e4f0;background:var(--bg3);border-color:var(--border)}
+.nav-item.active{color:var(--cyan);background:var(--cyan3);border-color:rgba(0,212,255,.3);box-shadow:inset 0 0 20px rgba(0,212,255,.08)}
+.nav-item .nav-icon{width:26px;height:26px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.nav-item .nav-icon svg{width:26px;height:26px;stroke:currentColor;fill:currentColor;fill-opacity:.2;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.nav-item.active .nav-icon svg{fill-opacity:.35;stroke-width:2.5}
+.nav-item:hover .nav-icon svg{fill-opacity:.25}
+.nav-label{font-size:12px;font-weight:500;white-space:nowrap;opacity:0;transition:opacity .2s}
+#sidebar.expanded .nav-label{opacity:1}
+.nav-tooltip{
+  position:absolute;left:54px;background:var(--bg4);border:1px solid var(--border);color:var(--text);
+  padding:5px 10px;border-radius:6px;font-size:12px;white-space:nowrap;pointer-events:none;
+  opacity:0;transition:opacity .15s;z-index:200;
+}
+#sidebar:not(.expanded) .nav-item:hover .nav-tooltip{opacity:1}
+.nav-divider{width:36px;height:1px;background:var(--border);margin:4px 0;flex-shrink:0}
+.sidebar-toggle{
+  margin-top:auto;width:48px;height:36px;border-radius:var(--radius);display:flex;align-items:center;
+  justify-content:center;cursor:pointer;color:var(--text2);transition:all .2s;border:1px solid transparent;
+  flex-shrink:0;
+}
+#sidebar.expanded .sidebar-toggle{width:196px}
+.sidebar-toggle:hover{color:var(--text);background:var(--bg3)}
+
+/* ─── Main Content ─────────────────────────────────────────────────── */
+#main{flex:1;overflow:hidden;display:flex;flex-direction:column;background:var(--bg)}
+.panel{display:none;flex-direction:column;height:100%;overflow:hidden}
+.panel.active{display:flex}
+.panel-header{
+  padding:20px 24px 16px;border-bottom:1px solid var(--border);flex-shrink:0;
+  background:linear-gradient(to bottom,var(--bg2),transparent);
+}
+.panel-title{font-size:20px;font-weight:700;display:flex;align-items:center;gap:10px}
+.panel-desc{font-size:12px;color:var(--text2);margin-top:4px}
+.panel-body{flex:1;overflow-y:auto;padding:20px 24px}
+
+/* ─── Cards ────────────────────────────────────────────────────────── */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;margin-bottom:16px}
+.card-title{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.7px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.card-title .ct-icon{font-size:18px}
+
+/* ─── Form Controls ────────────────────────────────────────────────── */
+label{display:block;font-size:12px;color:var(--text2);margin-bottom:6px;font-weight:500}
+input[type=text],input[type=password],textarea,select{
+  width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);
+  color:var(--text);padding:10px 14px;font-size:13px;font-family:inherit;outline:none;transition:border-color .2s,box-shadow .2s;
+}
+input[type=text]:focus,input[type=password]:focus,textarea:focus,select:focus{
+  border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,212,255,.1);
+}
+textarea{resize:vertical;font-family:var(--mono);font-size:12px;min-height:100px}
+select{cursor:pointer;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='%239096b4'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+select option{background:var(--bg3)}
+.input-group{position:relative}
+.input-icon{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--text3);cursor:pointer;transition:color .2s}
+.input-icon:hover{color:var(--cyan)}
+.input-group input{padding-right:40px}
+.row{display:grid;gap:12px}
+.row-2{grid-template-columns:1fr 1fr}
+.row-3{grid-template-columns:1fr 1fr 1fr}
+.mb{margin-bottom:12px}
+
+/* ─── Buttons ──────────────────────────────────────────────────────── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:10px 20px;border-radius:var(--radius);font-size:13px;font-weight:600;
+  cursor:pointer;border:none;transition:all .2s;text-decoration:none;
+}
+.btn:disabled{opacity:.5;cursor:not-allowed;pointer-events:none}
+.btn-primary{background:linear-gradient(135deg,var(--cyan),var(--cyan2));color:#000;box-shadow:0 0 20px rgba(0,212,255,.25)}
+.btn-primary:hover:not(:disabled){box-shadow:var(--glow-cyan);transform:translateY(-1px)}
+.btn-success{background:linear-gradient(135deg,var(--green),var(--green2));color:#000}
+.btn-success:hover:not(:disabled){box-shadow:var(--glow-green);transform:translateY(-1px)}
+.btn-danger{background:linear-gradient(135deg,var(--red),var(--red2));color:#fff}
+.btn-danger:hover:not(:disabled){box-shadow:0 0 20px rgba(255,71,87,.4);transform:translateY(-1px)}
+.btn-purple{background:linear-gradient(135deg,var(--purple),var(--purple2));color:#fff}
+.btn-purple:hover:not(:disabled){box-shadow:var(--glow-purple);transform:translateY(-1px)}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border)}
+.btn-ghost:hover:not(:disabled){background:var(--bg3);color:var(--text);border-color:var(--border2)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.btn-lg{padding:13px 28px;font-size:15px}
+.btn-icon{width:36px;height:36px;padding:0;border-radius:8px}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+
+/* ─── Password Strength ────────────────────────────────────────────── */
+.pw-wrap{position:relative}
+.pw-strength{margin-top:8px}
+.pw-bar-bg{background:var(--bg3);border-radius:4px;height:5px;overflow:hidden}
+.pw-bar{height:100%;border-radius:4px;transition:width .4s,background .4s;width:0}
+.pw-meta{display:flex;justify-content:space-between;margin-top:5px;font-size:11px}
+.pw-label{font-weight:600}
+.pw-tips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pw-tip{background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:2px 10px;font-size:11px;color:var(--text2)}
+
+/* ─── Profile Selector ─────────────────────────────────────────────── */
+.profile-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.profile-card{
+  background:var(--bg3);border:2px solid var(--border);border-radius:var(--radius);
+  padding:12px;cursor:pointer;transition:all .2s;text-align:center;
+}
+.profile-card:hover{border-color:var(--border2);background:var(--bg4)}
+.profile-card.sel{border-color:var(--cyan);background:var(--cyan3)}
+.profile-card .pc-icon{font-size:20px;margin-bottom:6px}
+.profile-card .pc-name{font-size:12px;font-weight:700}
+.profile-card .pc-iter{font-size:10px;color:var(--text3);margin-top:2px}
+
+/* ─── Drop Zone ────────────────────────────────────────────────────── */
+.dropzone{
+  border:2px dashed var(--border);border-radius:var(--radius-lg);padding:36px 20px;
+  text-align:center;transition:all .25s;cursor:pointer;position:relative;background:var(--bg3);
+}
+.dropzone:hover,.dropzone.drag{border-color:var(--cyan);background:var(--cyan3);box-shadow:inset 0 0 40px rgba(0,212,255,.05)}
+.dropzone .dz-icon{font-size:40px;margin-bottom:10px;display:flex;justify-content:center}
+.dropzone .dz-title{font-size:14px;font-weight:600;color:var(--text)}
+.dropzone .dz-sub{font-size:12px;color:var(--text3);margin-top:4px}
+.dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.file-list{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.file-item{
+  background:var(--bg2);border:1px solid var(--border);border-radius:8px;
+  padding:8px 12px;display:flex;align-items:center;gap:10px;
+}
+.file-item .fi-icon{font-size:18px}
+.file-item .fi-name{flex:1;font-size:12px;font-family:var(--mono);color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-item .fi-size{font-size:11px;color:var(--text3)}
+.file-item .fi-rm{cursor:pointer;color:var(--text3);transition:color .2s;font-size:16px}
+.file-item .fi-rm:hover{color:var(--red)}
+
+/* ─── Output Box ───────────────────────────────────────────────────── */
+.output-box{
+  background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px;font-family:var(--mono);font-size:12px;color:var(--green);
+  word-break:break-all;white-space:pre-wrap;max-height:200px;overflow-y:auto;
+  position:relative;
+}
+.output-actions{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+
+/* ─── Progress ─────────────────────────────────────────────────────── */
+.progress-wrap{margin-top:12px;display:none}
+.progress-wrap.active{display:block}
+.progress-bar-bg{background:var(--bg3);border-radius:4px;height:8px;overflow:hidden}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--cyan),var(--purple));border-radius:4px;width:0;transition:width .3s}
+.progress-label{font-size:11px;color:var(--text2);margin-top:5px;text-align:center}
+
+/* ─── Audit Log ────────────────────────────────────────────────────── */
+.audit-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.audit-filter-btn{
+  padding:5px 14px;border-radius:20px;font-size:11px;font-weight:600;cursor:pointer;
+  background:var(--bg3);border:1px solid var(--border);color:var(--text2);transition:all .2s;
+}
+.audit-filter-btn:hover,.audit-filter-btn.active{background:var(--cyan3);border-color:rgba(0,212,255,.4);color:var(--cyan)}
+.audit-table{width:100%;border-collapse:collapse;font-size:12px}
+.audit-table th{padding:8px 12px;text-align:left;font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid var(--border);white-space:nowrap}
+.audit-table td{padding:9px 12px;border-bottom:1px solid var(--border);color:var(--text2);vertical-align:middle}
+.audit-table tr:hover td{background:var(--bg3)}
+.audit-row-icon{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.badge{display:inline-flex;align-items:center;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-success{background:var(--green3);color:var(--green)}
+.badge-failure{background:var(--red3);color:var(--red)}
+.badge-info{background:var(--cyan3);color:var(--cyan)}
+.badge-warn{background:var(--yellow3);color:var(--yellow)}
+
+/* ─── Stat Cards ───────────────────────────────────────────────────── */
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.stat-val{font-size:26px;font-weight:700;font-family:var(--mono)}
+.stat-lbl{font-size:11px;color:var(--text3);margin-top:3px;text-transform:uppercase;letter-spacing:.5px}
+
+/* ─── Backup Cards ─────────────────────────────────────────────────── */
+.backup-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.backup-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:16px;transition:border-color .2s;
+}
+.backup-card:hover{border-color:var(--border2)}
+.bc-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px}
+.bc-icon{font-size:24px}
+.bc-name{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px}
+.bc-size{font-size:11px;color:var(--text3)}
+.bc-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.bc-tag{background:var(--purple3);color:var(--purple);border-radius:20px;padding:2px 10px;font-size:11px;font-weight:500}
+.bc-date{font-size:11px;color:var(--text3);margin-top:8px}
+.bc-actions{display:flex;gap:6px;margin-top:12px}
+
+/* ─── Compare ──────────────────────────────────────────────────────── */
+.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.compare-result{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;margin-top:16px}
+.hash-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}
+.hash-row:last-child{border-bottom:none}
+.hash-algo{color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.5px;min-width:60px}
+.hash-val{font-family:var(--mono);color:var(--green);font-size:11px;word-break:break-all}
+.match-badge{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700}
+.match-yes{background:var(--green3);color:var(--green)}
+.match-no{background:var(--red3);color:var(--red)}
+
+/* ─── Toast ────────────────────────────────────────────────────────── */
+#toast-container{position:fixed;bottom:24px;right:24px;display:flex;flex-direction:column;gap:8px;z-index:9999}
+.toast{
+  background:var(--bg4);border:1px solid var(--border2);border-radius:var(--radius);
+  padding:12px 16px;display:flex;align-items:center;gap:10px;font-size:13px;
+  max-width:340px;box-shadow:0 8px 32px rgba(0,0,0,.6);animation:slideIn .25s ease;
+}
+.toast.gone{animation:slideOut .25s ease forwards}
+@keyframes slideIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes slideOut{to{transform:translateX(120%);opacity:0}}
+.toast-success{border-left:3px solid var(--green)}
+.toast-error{border-left:3px solid var(--red)}
+.toast-info{border-left:3px solid var(--cyan)}
+.toast-icon{font-size:18px;flex-shrink:0}
+.toast-msg{flex:1;line-height:1.4}
+
+/* ─── Clipboard Panel ──────────────────────────────────────────────── */
+.clip-tabs{display:flex;gap:2px;background:var(--bg3);border-radius:var(--radius);padding:3px;margin-bottom:16px}
+.clip-tab{flex:1;padding:7px;text-align:center;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text3);transition:all .2s}
+.clip-tab.active{background:var(--bg4);color:var(--cyan);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+
+/* ─── Profile Panel ────────────────────────────────────────────────── */
+.profile-detail{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;margin-bottom:12px}
+.pd-header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.pd-dot{width:14px;height:14px;border-radius:50%}
+.pd-name{font-size:16px;font-weight:700}
+.pd-desc{font-size:12px;color:var(--text2)}
+.pd-props{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pd-prop{background:var(--bg3);border-radius:8px;padding:10px 14px}
+.pd-prop-val{font-size:18px;font-weight:700;font-family:var(--mono)}
+.pd-prop-lbl{font-size:10px;color:var(--text3);margin-top:2px;text-transform:uppercase;letter-spacing:.5px}
+
+/* ─── Spinner ──────────────────────────────────────────────────────── */
+.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(0,0,0,.3);border-top-color:currentColor;border-radius:50%;animation:spin .6s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ─── Scrollable Table Wrapper ─────────────────────────────────────── */
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius)}
+.empty-state{text-align:center;padding:40px;color:var(--text3)}
+.empty-state .es-icon{font-size:40px;display:flex;justify-content:center;margin-bottom:10px}
+
+/* ─── Icon Base (SVG icons) ─────────────────────────────────────────── */
+.icon{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;vertical-align:middle}
+.icon svg{width:1em;height:1em;stroke:currentColor;fill:currentColor;fill-opacity:.1;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon-xs{font-size:16px}
+.icon-sm{font-size:20px}
+.icon-md{font-size:24px}
+.icon-lg{font-size:30px}
+.icon-xl{font-size:42px}
+
+/* ─── Hamburger Toggle (mobile) ────────────────────────────────────── */
+.hamburger{
+  display:none;width:36px;height:36px;border-radius:8px;border:1px solid var(--border);
+  background:var(--bg3);color:var(--text2);cursor:pointer;align-items:center;justify-content:center;
+  flex-shrink:0;transition:all .2s;
+}
+.hamburger:hover{color:var(--cyan);border-color:var(--cyan);background:var(--cyan3)}
+.hamburger svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ─── Mobile Overlay ───────────────────────────────────────────────── */
+.sidebar-overlay{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:150;
+  backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+}
+.sidebar-overlay.visible{display:block}
+
+/* ─── Responsive ───────────────────────────────────────────────────── */
+@media(max-width:1200px){
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .profile-grid{grid-template-columns:repeat(2,1fr)}
+  .pd-props{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:900px){
+  .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .profile-grid{grid-template-columns:repeat(2,1fr)}
+  .compare-grid{grid-template-columns:1fr}
+  .panel-body{padding:16px}
+  .panel-header{padding:16px 18px 12px}
+  .panel-title{font-size:18px}
+  .btn{padding:9px 16px;font-size:12px}
+  .btn-lg{padding:11px 22px;font-size:14px}
+}
+@media(max-width:768px){
+  .hamburger{display:flex}
+  #sidebar{
+    position:fixed;left:0;top:54px;bottom:0;z-index:200;
+    width:220px;transform:translateX(-100%);transition:transform .3s cubic-bezier(.4,0,.2,1);
+    box-shadow:none;overflow-y:auto;
+  }
+  #sidebar.mobile-open{
+    transform:translateX(0);
+    box-shadow:4px 0 24px rgba(0,0,0,.5);
+  }
+  #sidebar.mobile-open .nav-label{opacity:1}
+  #sidebar.mobile-open .nav-item{width:196px;justify-content:flex-start;padding:0 14px;gap:12px}
+  #sidebar.mobile-open .sidebar-toggle{display:none}
+  .row-2,.row-3{grid-template-columns:1fr}
+  .stat-grid{grid-template-columns:1fr 1fr}
+  .pd-props{grid-template-columns:1fr}
+  .panel-body [style*="grid-template-columns: 1fr 1fr"]{grid-template-columns:1fr !important}
+  .panel-body [style*="grid-template-columns:1fr 1fr"]{grid-template-columns:1fr !important}
+}
+@media(max-width:480px){
+  #header{padding:0 12px;gap:10px}
+  .logo-text{font-size:15px}
+  .logo-sub{display:none}
+  .header-badge{padding:4px 8px;font-size:10px}
+  .stat-grid{grid-template-columns:1fr}
+  .panel-body{padding:12px}
+  .panel-header{padding:12px 14px 10px}
+  .card{padding:14px}
+  .dropzone{padding:24px 14px}
+  .profile-grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────────────────────────── -->
+<div id="header">
+  <button class="hamburger" id="hamburgerBtn" aria-label="Toggle navigation">
+    <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+  <a class="logo" href="#">
+    <div class="logo-icon"><span class="icon icon-md" style="color:#fff"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></div>
+    <div>
+      <div class="logo-text">CryptoVault</div>
+      <div class="logo-sub">AES-256-GCM Suite</div>
+    </div>
+  </a>
+  <div class="header-spacer"></div>
+  <div class="header-badge"><span class="badge-dot"></span>Secure Session</div>
+  <div style="width:1px;height:24px;background:var(--border)"></div>
+  <div class="header-time" id="clock">--:--:--</div>
+</div>
+
+<!-- ── LAYOUT ─────────────────────────────────────────────────────────── -->
+<div id="layout">
+
+  <!-- SIDEBAR OVERLAY (mobile) -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="nav-item active" data-tab="text">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" style="stroke:#dde0ec;fill:#dde0ec;fill-opacity:.18;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+      <span class="nav-label">Text Cipher</span>
+      <span class="nav-tooltip">Text Cipher</span>
+    </div>
+    <div class="nav-item" data-tab="file">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" style="stroke:#dde0ec;fill:#dde0ec;fill-opacity:.18;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
+      <span class="nav-label">File Vault</span>
+      <span class="nav-tooltip">File Vault</span>
+    </div>
+    <div class="nav-item" data-tab="archive">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" style="stroke:#dde0ec;fill:#dde0ec;fill-opacity:.18;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg></span>
+      <span class="nav-label">Archive Vault</span>
+      <span class="nav-tooltip">Archive Vault</span>
+    </div>
+    <div class="nav-divider"></div>
+    <div class="nav-item" data-tab="clipboard">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" style="stroke:#dde0ec;fill:#dde0ec;fill-opacity:.18;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg></span>
+      <span class="nav-label">Clipboard</span>
+      <span class="nav-tooltip">Clipboard</span>
+    </div>
+    <div class="nav-item" data-tab="audit">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" style="stroke:#dde0ec;fill:#dde0ec;fill-opacity:.18;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></span>
+      <span class="nav-label">Audit Trail</span>
+      <span class="nav-tooltip">Audit Trail</span>
+    </div>
+    <div class="nav-item" data-tab="backup">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" style="stroke:#dde0ec;fill:#dde0ec;fill-opacity:.18;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span>
+      <span class="nav-label">Backups</span>
+      <span class="nav-tooltip">Backups</span>
+    </div>
+    <div class="nav-item" data-tab="compare">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" style="stroke:#dde0ec;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
+      <span class="nav-label">File Compare</span>
+      <span class="nav-tooltip">File Compare</span>
+    </div>
+    <div class="nav-item" data-tab="profiles">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" style="stroke:#dde0ec;fill:#dde0ec;fill-opacity:.18;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+      <span class="nav-label">Profiles</span>
+      <span class="nav-tooltip">Profiles</span>
+    </div>
+    <div class="sidebar-toggle" id="sidebarToggle" title="Expand"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .3s"><polyline points="9 18 15 12 9 6"/></svg></div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+
+    <!-- ═══ TEXT CIPHER ═══════════════════════════════════════════════════ -->
+    <div class="panel active" id="panel-text">
+      <div class="panel-header">
+        <div class="panel-title"><span class="icon icon-md"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Text Cipher</div>
+        <div class="panel-desc">Encrypt and decrypt text using AES-256-GCM with PBKDF2 key derivation</div>
+      </div>
+      <div class="panel-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+
+          <!-- Encrypt -->
+          <div class="card">
+            <div class="card-title"><span class="ct-icon icon icon-sm"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>Encrypt</div>
+            <div class="mb">
+              <label>Plaintext</label>
+              <textarea id="t-plain" placeholder="Enter text to encrypt…" rows="5"></textarea>
+            </div>
+            <div class="mb">
+              <label>Password</label>
+              <div class="pw-wrap input-group">
+                <input type="password" id="t-enc-pw" placeholder="Enter a strong password…"
+                  oninput="updatePwStrength('t-enc-pw','t-strength')">
+                <span class="input-icon" onclick="togglePw('t-enc-pw')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+              </div>
+              <div class="pw-strength" id="t-strength" style="display:none">
+                <div class="pw-bar-bg"><div class="pw-bar" id="t-pw-bar"></div></div>
+                <div class="pw-meta">
+                  <span class="pw-label" id="t-pw-label"></span>
+                  <span id="t-pw-ent" style="color:var(--text3)"></span>
+                </div>
+                <div class="pw-tips" id="t-pw-tips"></div>
+              </div>
+            </div>
+            <div class="mb">
+              <label>Security Profile</label>
+              <div class="profile-grid" id="t-profile-grid">
+                <div class="profile-card sel" data-p="light" onclick="selectProfile('t-profile-grid',this)">
+                  <div class="pc-icon icon icon-md" style="color:var(--yellow)"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="currentColor" stroke="currentColor"/></svg></div><div class="pc-name">Light</div><div class="pc-iter">100k iter</div>
+                </div>
+                <div class="profile-card" data-p="standard" onclick="selectProfile('t-profile-grid',this)">
+                  <div class="pc-icon icon icon-md" style="color:var(--cyan)"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div class="pc-name">Standard</div><div class="pc-iter">300k iter</div>
+                </div>
+                <div class="profile-card" data-p="high" onclick="selectProfile('t-profile-grid',this)">
+                  <div class="pc-icon icon icon-md" style="color:var(--green)"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><div class="pc-name">High</div><div class="pc-iter">480k iter</div>
+                </div>
+                <div class="profile-card" data-p="paranoid" onclick="selectProfile('t-profile-grid',this)">
+                  <div class="pc-icon icon icon-md" style="color:var(--red)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div><div class="pc-name">Paranoid</div><div class="pc-iter">600k iter</div>
+                </div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" onclick="encryptText()"><span class="icon icon-sm"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>Encrypt</button>
+              <button class="btn btn-ghost btn-sm" onclick="clearText('t-plain','t-enc-out')"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Clear</button>
+            </div>
+            <div id="t-enc-out" style="display:none;margin-top:14px">
+              <label>Encrypted Token</label>
+              <div class="output-box" id="t-enc-result"></div>
+              <div class="output-actions">
+                <button class="btn btn-ghost btn-sm" onclick="copyText('t-enc-result')"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span> Copy</button>
+                <button class="btn btn-ghost btn-sm" onclick="downloadTxt('t-enc-result','encrypted.txt')"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> Save</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Decrypt -->
+          <div class="card">
+            <div class="card-title"><span class="ct-icon icon icon-sm"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></span>Decrypt</div>
+            <div class="mb">
+              <label>Encrypted Token</label>
+              <textarea id="t-token" placeholder="Paste encrypted token here…" rows="5"></textarea>
+            </div>
+            <div class="mb">
+              <label>Password</label>
+              <div class="input-group">
+                <input type="password" id="t-dec-pw" placeholder="Enter password…">
+                <span class="input-icon" onclick="togglePw('t-dec-pw')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-success" onclick="decryptText()"><span class="icon icon-sm"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></span>Decrypt</button>
+              <button class="btn btn-ghost btn-sm" onclick="clearText('t-token','t-dec-out')"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Clear</button>
+            </div>
+            <div id="t-dec-out" style="display:none;margin-top:14px">
+              <label>Decrypted Text</label>
+              <div class="output-box" id="t-dec-result" style="color:var(--cyan)"></div>
+              <div class="output-actions">
+                <button class="btn btn-ghost btn-sm" onclick="copyText('t-dec-result')"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span> Copy</button>
+                <button class="btn btn-ghost btn-sm" onclick="downloadTxt('t-dec-result','decrypted.txt')"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> Save</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ FILE VAULT ════════════════════════════════════════════════════ -->
+    <div class="panel" id="panel-file">
+      <div class="panel-header">
+        <div class="panel-title"><span class="icon icon-md"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span> File Vault</div>
+        <div class="panel-desc">Encrypt and decrypt individual files with optional zstandard compression</div>
+      </div>
+      <div class="panel-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+
+          <!-- Encrypt File -->
+          <div class="card">
+            <div class="card-title"><span class="ct-icon icon icon-sm"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>Encrypt File</div>
+            <div class="dropzone mb" id="f-enc-dz" ondragover="dzOver(event,this)" ondragleave="dzLeave(this)" ondrop="dzDrop(event,'f-enc-input','f-enc-list')">
+              <span class="dz-icon icon icon-xl" style="color:var(--cyan)"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
+              <div class="dz-title">Drop a file here</div>
+              <div class="dz-sub">or click to browse — max 500 MB</div>
+              <input type="file" id="f-enc-input" onchange="fileSelected(this,'f-enc-list')">
+            </div>
+            <div class="file-list" id="f-enc-list"></div>
+            <div class="mb" style="margin-top:12px">
+              <label>Password</label>
+              <div class="pw-wrap input-group">
+                <input type="password" id="f-enc-pw" placeholder="Password…" oninput="updatePwStrength('f-enc-pw','f-enc-str')">
+                <span class="input-icon" onclick="togglePw('f-enc-pw')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+              </div>
+              <div class="pw-strength" id="f-enc-str" style="display:none">
+                <div class="pw-bar-bg"><div class="pw-bar" id="f-enc-bar"></div></div>
+                <div class="pw-meta"><span class="pw-label" id="f-enc-lbl"></span></div>
+              </div>
+            </div>
+            <div class="row row-2 mb">
+              <div>
+                <label>Profile</label>
+                <select id="f-enc-profile">
+                  <option value="light">[Fast] Light</option>
+                  <option value="standard" selected>[Std] Standard</option>
+                  <option value="high">[High] High</option>
+                  <option value="paranoid">[Max] Paranoid</option>
+                </select>
+              </div>
+              <div style="padding-top:20px;display:flex;align-items:center;gap:8px">
+                <input type="checkbox" id="f-compress" checked style="width:auto;accent-color:var(--cyan)">
+                <label for="f-compress" style="margin:0;cursor:pointer">Compress</label>
+              </div>
+            </div>
+            <div class="progress-wrap" id="f-enc-prog">
+              <div class="progress-bar-bg"><div class="progress-bar" id="f-enc-pb"></div></div>
+              <div class="progress-label" id="f-enc-pl">Encrypting…</div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" onclick="encryptFile()"><span class="icon icon-sm"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Encrypt File</button>
+            </div>
+          </div>
+
+          <!-- Decrypt File -->
+          <div class="card">
+            <div class="card-title"><span class="ct-icon icon icon-sm"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>Decrypt File</div>
+            <div class="dropzone mb" id="f-dec-dz" ondragover="dzOver(event,this)" ondragleave="dzLeave(this)" ondrop="dzDrop(event,'f-dec-input','f-dec-list')">
+              <span class="dz-icon icon icon-xl" style="color:var(--green)"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg></span>
+              <div class="dz-title">Drop a .cvault file here</div>
+              <div class="dz-sub">or click to browse</div>
+              <input type="file" id="f-dec-input" accept=".cvault" onchange="fileSelected(this,'f-dec-list')">
+            </div>
+            <div class="file-list" id="f-dec-list"></div>
+            <div class="mb" style="margin-top:12px">
+              <label>Password</label>
+              <div class="input-group">
+                <input type="password" id="f-dec-pw" placeholder="Password…">
+                <span class="input-icon" onclick="togglePw('f-dec-pw')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+              </div>
+            </div>
+            <div class="progress-wrap" id="f-dec-prog">
+              <div class="progress-bar-bg"><div class="progress-bar" id="f-dec-pb"></div></div>
+              <div class="progress-label" id="f-dec-pl">Decrypting…</div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-success" onclick="decryptFile()"><span class="icon icon-sm"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></span> Decrypt File</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ ARCHIVE VAULT ════════════════════════════════════════════════ -->
+    <div class="panel" id="panel-archive">
+      <div class="panel-header">
+        <div class="panel-title"><span class="icon icon-md"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg></span> Archive Vault</div>
+        <div class="panel-desc">Bundle and encrypt multiple files into a single protected .cvault_zip archive</div>
+      </div>
+      <div class="panel-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+
+          <!-- Create Archive -->
+          <div class="card">
+            <div class="card-title"><span class="ct-icon icon icon-sm"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>Create Archive</div>
+            <div class="dropzone mb" ondragover="dzOver(event,this)" ondragleave="dzLeave(this)" ondrop="dzDrop(event,'a-files','a-file-list')">
+              <span class="dz-icon icon icon-xl" style="color:var(--purple)"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
+              <div class="dz-title">Drop multiple files</div>
+              <div class="dz-sub">or click to browse (multi-select OK)</div>
+              <input type="file" id="a-files" multiple onchange="fileSelected(this,'a-file-list')">
+            </div>
+            <div class="file-list" id="a-file-list"></div>
+            <div class="mb" style="margin-top:12px">
+              <label>Archive Name</label>
+              <input type="text" id="a-name" placeholder="my_archive" value="secure_archive">
+            </div>
+            <div class="mb">
+              <label>Password</label>
+              <div class="input-group">
+                <input type="password" id="a-pw" placeholder="Password…">
+                <span class="input-icon" onclick="togglePw('a-pw')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+              </div>
+            </div>
+            <div class="row row-2 mb">
+              <div>
+                <label>Profile</label>
+                <select id="a-profile">
+                  <option value="light">[Fast] Light</option>
+                  <option value="standard" selected>[Std] Standard</option>
+                  <option value="high">[High] High</option>
+                  <option value="paranoid">[Max] Paranoid</option>
+                </select>
+              </div>
+              <div style="padding-top:20px;display:flex;align-items:center;gap:8px">
+                <input type="checkbox" id="a-compress" checked style="width:auto;accent-color:var(--cyan)">
+                <label for="a-compress" style="margin:0;cursor:pointer">Compress</label>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" onclick="createArchive()"><span class="icon icon-sm"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span> Create Archive</button>
+            </div>
+          </div>
+
+          <!-- Extract Archive -->
+          <div class="card">
+            <div class="card-title"><span class="ct-icon icon icon-sm"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="9" y1="13" x2="15" y2="13"/></svg></span>Extract Archive</div>
+            <div class="dropzone mb" ondragover="dzOver(event,this)" ondragleave="dzLeave(this)" ondrop="dzDrop(event,'a-ext-file','a-ext-list')">
+              <span class="dz-icon icon icon-xl" style="color:var(--orange)"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg></span>
+              <div class="dz-title">Drop .cvault_zip archive</div>
+              <div class="dz-sub">or click to browse</div>
+              <input type="file" id="a-ext-file" accept=".cvault_zip" onchange="fileSelected(this,'a-ext-list')">
+            </div>
+            <div class="file-list" id="a-ext-list"></div>
+            <div class="mb" style="margin-top:12px">
+              <label>Password</label>
+              <div class="input-group">
+                <input type="password" id="a-ext-pw" placeholder="Password…">
+                <span class="input-icon" onclick="togglePw('a-ext-pw')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-success" onclick="extractArchive()"><span class="icon icon-sm"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span> Extract Archive</button>
+            </div>
+            <div id="a-ext-result" style="display:none;margin-top:12px">
+              <label>Extracted Files</label>
+              <div class="output-box" id="a-ext-list-out" style="color:var(--cyan)"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ CLIPBOARD ═════════════════════════════════════════════════════ -->
+    <div class="panel" id="panel-clipboard">
+      <div class="panel-header">
+        <div class="panel-title"><span class="icon icon-md"><svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg></span> Clipboard Shield</div>
+        <div class="panel-desc">Encrypt and decrypt text directly using the in-browser clipboard interface</div>
+      </div>
+      <div class="panel-body" style="max-width:680px">
+        <div class="clip-tabs">
+          <div class="clip-tab active" onclick="clipTab(0)"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Encrypt</div>
+          <div class="clip-tab" onclick="clipTab(1)"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></span> Decrypt</div>
+        </div>
+
+        <div id="clip-enc-pane">
+          <div class="card">
+            <div class="card-title"><span class="ct-icon icon icon-sm"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>Encrypt Text → Clipboard</div>
+            <div class="mb">
+              <label>Input Text</label>
+              <textarea id="clip-text" placeholder="Paste or type text to encrypt…" rows="5"></textarea>
+            </div>
+            <div class="mb">
+              <label>Password</label>
+              <div class="input-group">
+                <input type="password" id="clip-enc-pw" placeholder="Password…">
+                <span class="input-icon" onclick="togglePw('clip-enc-pw')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+              </div>
+            </div>
+            <div class="mb">
+              <label>Profile</label>
+              <select id="clip-profile">
+                <option value="light">[Fast] Light</option>
+                <option value="standard" selected>[Std] Standard</option>
+                <option value="high">[High] High</option>
+                <option value="paranoid">[Max] Paranoid</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" onclick="clipEncrypt()"><span class="icon icon-sm"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Encrypt & Copy</button>
+              <button class="btn btn-ghost btn-sm" onclick="pasteClipboard()"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg></span> Paste from Clipboard</button>
+            </div>
+            <div id="clip-enc-out" style="display:none;margin-top:12px">
+              <label>Encrypted Token (copied to clipboard)</label>
+              <div class="output-box" id="clip-enc-result"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="clip-dec-pane" style="display:none">
+          <div class="card">
+            <div class="card-title"><span class="ct-icon icon icon-sm"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></span>Decrypt Clipboard Token</div>
+            <div class="mb">
+              <label>Encrypted Token</label>
+              <textarea id="clip-token" placeholder="Paste encrypted token…" rows="5"></textarea>
+            </div>
+            <div class="mb">
+              <label>Password</label>
+              <div class="input-group">
+                <input type="password" id="clip-dec-pw" placeholder="Password…">
+                <span class="input-icon" onclick="togglePw('clip-dec-pw')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-success" onclick="clipDecrypt()"><span class="icon icon-sm"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg></span> Decrypt</button>
+              <button class="btn btn-ghost btn-sm" onclick="pasteClipboardDec()"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg></span> Paste Token</button>
+            </div>
+            <div id="clip-dec-out" style="display:none;margin-top:12px">
+              <label>Decrypted Text</label>
+              <div class="output-box" id="clip-dec-result" style="color:var(--cyan)"></div>
+              <div class="output-actions">
+                <button class="btn btn-ghost btn-sm" onclick="copyText('clip-dec-result')"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span> Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ AUDIT TRAIL ═══════════════════════════════════════════════════ -->
+    <div class="panel" id="panel-audit">
+      <div class="panel-header" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <div class="panel-title"><span class="icon icon-md"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></span> Audit Trail</div>
+          <div class="panel-desc">Full operation log with timestamps, actions, and status</div>
+        </div>
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <button class="btn btn-ghost btn-sm" onclick="loadAudit()"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span> Refresh</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportAudit('json')"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> JSON</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportAudit('csv')"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> CSV</button>
+          <button class="btn btn-danger btn-sm" onclick="clearAudit()"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span> Clear</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="stat-grid" id="audit-stats">
+          <div class="stat-card"><div class="stat-val" id="as-total" style="color:var(--cyan)">—</div><div class="stat-lbl">Total Operations</div></div>
+          <div class="stat-card"><div class="stat-val" id="as-ok" style="color:var(--green)">—</div><div class="stat-lbl">Successful</div></div>
+          <div class="stat-card"><div class="stat-val" id="as-fail" style="color:var(--red)">—</div><div class="stat-lbl">Failed</div></div>
+          <div class="stat-card"><div class="stat-val" id="as-types" style="color:var(--purple)">—</div><div class="stat-lbl">Action Types</div></div>
+        </div>
+        <div class="audit-filters" id="audit-filters">
+          <span class="audit-filter-btn active" onclick="auditFilter(this,null)">All</span>
+          <span class="audit-filter-btn" onclick="auditFilter(this,'success')"><span class="icon icon-xs" style="color:var(--green)"><svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></span> Success</span>
+          <span class="audit-filter-btn" onclick="auditFilter(this,'failure')"><span class="icon icon-xs" style="color:var(--red)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></span> Failed</span>
+        </div>
+        <div class="table-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th>#</th><th>Time</th><th>Action</th><th>Status</th><th>Detail</th><th>IP</th>
+              </tr>
+            </thead>
+            <tbody id="audit-body">
+              <tr><td colspan="6"><div class="empty-state"><span class="es-icon icon icon-xl" style="color:var(--text3)"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></span>No logs yet — perform an operation first.</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ BACKUP MANAGER ════════════════════════════════════════════════ -->
+    <div class="panel" id="panel-backup">
+      <div class="panel-header" style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div>
+          <div class="panel-title"><span class="icon icon-md"><svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span> Backup Manager</div>
+          <div class="panel-desc">Store versioned file snapshots with labels and tags</div>
+        </div>
+        <div style="margin-left:auto">
+          <button class="btn btn-ghost btn-sm" onclick="loadBackups()"><span class="icon icon-xs"><svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span> Refresh</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
+          <div class="stat-card"><div class="stat-val" id="bk-count" style="color:var(--cyan)">—</div><div class="stat-lbl">Total Backups</div></div>
+          <div class="stat-card"><div class="stat-val" id="bk-size" style="color:var(--green)">—</div><div class="stat-lbl">Total Size</div></div>
+          <div class="stat-card"><div class="stat-val" id="bk-tags" style="color:var(--purple)">—</div><div class="stat-lbl">Unique Tags</div></div>
+        </div>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title"><span class="ct-icon icon icon-sm"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>Create Backup</div>
+          <div class="row row-3 mb">
+            <div>
+              <label>File</label>
+              <input type="file" id="bk-file" style="padding:8px">
+            </div>
+            <div>
+              <label>Label</label>
+              <input type="text" id="bk-label" placeholder="e.g. config_v2">
+            </div>
+            <div>
+              <label>Tags (comma-separated)</label>
+              <input type="text" id="bk-tags-in" placeholder="e.g. config, prod">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" onclick="createBackup()"><span class="icon icon-sm"><svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span> Create Backup</button>
+          </div>
+        </div>
+
+        <div class="backup-grid" id="backup-grid">
+          <div class="empty-state" style="grid-column:1/-1">
+            <span class="es-icon icon icon-xl" style="color:var(--text3)"><svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span>No backups yet — create one above.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ FILE COMPARE ══════════════════════════════════════════════════ -->
+    <div class="panel" id="panel-compare">
+      <div class="panel-header">
+        <div class="panel-title"><span class="icon icon-md"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span> File Compare</div>
+        <div class="panel-desc">Compare files by size, hash and metadata — verify integrity instantly</div>
+      </div>
+      <div class="panel-body">
+        <div class="compare-grid">
+          <div class="card">
+            <div class="card-title"><span class="ct-icon icon icon-sm"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>File A</div>
+            <div class="dropzone" ondragover="dzOver(event,this)" ondragleave="dzLeave(this)" ondrop="dzDrop(event,'cmp-a','cmp-a-list')">
+              <span class="dz-icon icon icon-xl" style="color:var(--cyan)"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+              <div class="dz-title">File A</div>
+              <div class="dz-sub">Drop or click</div>
+              <input type="file" id="cmp-a" onchange="fileSelected(this,'cmp-a-list')">
+            </div>
+            <div class="file-list" id="cmp-a-list" style="margin-top:8px"></div>
+          </div>
+          <div class="card">
+            <div class="card-title"><span class="ct-icon icon icon-sm"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>File B</div>
+            <div class="dropzone" ondragover="dzOver(event,this)" ondragleave="dzLeave(this)" ondrop="dzDrop(event,'cmp-b','cmp-b-list')">
+              <span class="dz-icon icon icon-xl" style="color:var(--purple)"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+              <div class="dz-title">File B</div>
+              <div class="dz-sub">Drop or click</div>
+              <input type="file" id="cmp-b" onchange="fileSelected(this,'cmp-b-list')">
+            </div>
+            <div class="file-list" id="cmp-b-list" style="margin-top:8px"></div>
+          </div>
+        </div>
+        <div class="btn-row" style="margin-top:0">
+          <button class="btn btn-primary" onclick="compareFiles()"><span class="icon icon-sm"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span> Compare Files</button>
+          <button class="btn btn-ghost" onclick="fingerprintFile()"><span class="icon icon-sm"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span> Single Fingerprint</button>
+        </div>
+        <div id="cmp-result" style="display:none">
+          <div class="compare-result">
+            <div id="cmp-match-banner" style="padding:14px;border-radius:8px;margin-bottom:14px;font-size:14px;font-weight:600;text-align:center"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px">
+              <div class="stat-card"><div class="stat-val" id="cmp-sz-a" style="font-size:14px;color:var(--cyan)">—</div><div class="stat-lbl">Size A</div></div>
+              <div class="stat-card"><div class="stat-val" id="cmp-sz-b" style="font-size:14px;color:var(--cyan)">—</div><div class="stat-lbl">Size B</div></div>
+              <div class="stat-card"><div class="stat-val" id="cmp-sz-diff" style="font-size:14px">—</div><div class="stat-lbl">Size Diff</div></div>
+            </div>
+            <div id="cmp-hashes"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ SECURITY PROFILES ══════════════════════════════════════════════ -->
+    <div class="panel" id="panel-profiles">
+      <div class="panel-header">
+        <div class="panel-title"><span class="icon icon-md"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span> Security Profiles</div>
+        <div class="panel-desc">View and understand the four configurable security levels</div>
+      </div>
+      <div class="panel-body" id="profiles-body">
+        <div class="empty-state"><span class="es-icon icon icon-xl" style="color:var(--text3)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>Loading profiles…</div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<script>
+// ── Clock ──────────────────────────────────────────────────────────────────
+function tickClock(){
+  const n=new Date();
+  document.getElementById('clock').textContent=
+    n.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+tickClock(); setInterval(tickClock,1000);
+
+// ── Sidebar toggle ──────────────────────────────────────────────────────────
+const sidebar=document.getElementById('sidebar');
+const sidebarToggle=document.getElementById('sidebarToggle');
+let sidebarOpen=false;
+sidebarToggle.addEventListener('click',()=>{
+  sidebarOpen=!sidebarOpen;
+  sidebar.classList.toggle('expanded',sidebarOpen);
+  const chevron=sidebarToggle.querySelector('svg');
+  if(chevron) chevron.style.transform=sidebarOpen?'rotate(180deg)':'rotate(0deg)';
+});
+
+// ── Mobile hamburger & overlay ──────────────────────────────────────────────
+const hamburgerBtn=document.getElementById('hamburgerBtn');
+const sidebarOverlay=document.getElementById('sidebarOverlay');
+function closeMobileSidebar(){
+  sidebar.classList.remove('mobile-open');
+  sidebarOverlay.classList.remove('visible');
+}
+hamburgerBtn.addEventListener('click',()=>{
+  const opening=!sidebar.classList.contains('mobile-open');
+  sidebar.classList.toggle('mobile-open',opening);
+  sidebarOverlay.classList.toggle('visible',opening);
+});
+sidebarOverlay.addEventListener('click',closeMobileSidebar);
+
+// ── Tab navigation ─────────────────────────────────────────────────────────
+function updateNavIconColors(){
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    const svg=n.querySelector('.nav-icon svg');
+    if(!svg) return;
+    if(n.classList.contains('active')){
+      svg.style.stroke='#00d4ff';
+      svg.style.fill='#00d4ff';
+      svg.style.fillOpacity='.28';
+    } else {
+      svg.style.stroke='#dde0ec';
+      svg.style.fill='#dde0ec';
+      svg.style.fillOpacity='.18';
+    }
+  });
+}
+document.querySelectorAll('.nav-item').forEach(item=>{
+  item.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    item.classList.add('active');
+    document.getElementById('panel-'+item.dataset.tab).classList.add('active');
+    updateNavIconColors();
+    closeMobileSidebar();
+    if(item.dataset.tab==='audit') loadAudit();
+    if(item.dataset.tab==='backup') loadBackups();
+    if(item.dataset.tab==='profiles') loadProfiles();
+  });
+  item.addEventListener('mouseenter',()=>{
+    if(!item.classList.contains('active')){
+      const svg=item.querySelector('.nav-icon svg');
+      if(svg){svg.style.stroke='#f0f1f7';svg.style.fill='#f0f1f7';svg.style.fillOpacity='.22';}
+    }
+  });
+  item.addEventListener('mouseleave',()=>{
+    if(!item.classList.contains('active')){
+      const svg=item.querySelector('.nav-icon svg');
+      if(svg){svg.style.stroke='#dde0ec';svg.style.fill='#dde0ec';svg.style.fillOpacity='.18';}
+    }
+  });
+});
+updateNavIconColors();
+
+// ── Toast ──────────────────────────────────────────────────────────────────
+function toast(msg,type='info',duration=3500){
+  const icons={
+    success:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    error:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+    info:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+  };
+  const el=document.createElement('div');
+  el.className=`toast toast-${type}`;
+  el.innerHTML=`<span class="toast-icon">${icons[type]||icons.info}</span><span class="toast-msg">${msg}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(()=>{
+    el.classList.add('gone');
+    setTimeout(()=>el.remove(),300);
+  },duration);
+}
+
+// ── API helper ─────────────────────────────────────────────────────────────
+async function api(url,opts={}){
+  const r=await fetch(url,{headers:{'Content-Type':'application/json'},...opts});
+  return r.json();
+}
+
+// ── Password visibility toggle ─────────────────────────────────────────────
+function togglePw(id){
+  const el=document.getElementById(id);
+  el.type=el.type==='password'?'text':'password';
+}
+
+// ── Password strength ───────────────────────────────────────────────────────
+const pwDebounce={};
+async function updatePwStrength(inputId,wrapId){
+  clearTimeout(pwDebounce[inputId]);
+  pwDebounce[inputId]=setTimeout(async()=>{
+    const pw=document.getElementById(inputId).value;
+    const wrap=document.getElementById(wrapId);
+    if(!pw){wrap.style.display='none';return;}
+    wrap.style.display='block';
+    const d=await api('/api/password/strength',{method:'POST',body:JSON.stringify({password:pw})});
+    const barId=wrapId.replace('strength','pw-bar').replace('str','bar').replace('f-enc-bar','f-enc-bar');
+
+    // find bar/label inside wrap
+    const bar=wrap.querySelector('.pw-bar');
+    const lbl=wrap.querySelector('.pw-label');
+    const ent=wrap.querySelector('[id$="-ent"]');
+    const tips=wrap.querySelector('.pw-tips');
+
+    if(bar){bar.style.width=d.percent+'%';bar.style.background=d.color;}
+    if(lbl){lbl.textContent=d.label;lbl.style.color=d.color;}
+    if(ent) ent.textContent=`Entropy ~${d.entropy}`;
+    if(tips){
+      tips.innerHTML=d.feedback.map(f=>`<span class="pw-tip"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--yellow)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> ${f}</span>`).join('');
+    }
+  },250);
+}
+
+// ── Profile selector ────────────────────────────────────────────────────────
+function selectProfile(gridId,card){
+  document.getElementById(gridId).querySelectorAll('.profile-card').forEach(c=>c.classList.remove('sel'));
+  card.classList.add('sel');
+}
+
+// ── Drop zone ───────────────────────────────────────────────────────────────
+function dzOver(e,el){e.preventDefault();el.classList.add('drag')}
+function dzLeave(el){el.classList.remove('drag')}
+function dzDrop(e,inputId,listId){
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag');
+  const input=document.getElementById(inputId);
+  const dt=e.dataTransfer;
+  if(dt.files.length){
+    const transfer=new DataTransfer();
+    Array.from(dt.files).forEach(f=>transfer.items.add(f));
+    input.files=transfer.files;
+    renderFileList(Array.from(dt.files),listId);
+  }
+}
+function fileSelected(input,listId){
+  renderFileList(Array.from(input.files),listId);
+}
+function renderFileList(files,listId){
+  const el=document.getElementById(listId);
+  if(!el||!files.length){return;}
+  el.innerHTML=files.map((f,i)=>`
+    <div class="file-item" id="fi-${listId}-${i}">
+      <span class="fi-icon">${fileIcon(f.name)}</span>
+      <span class="fi-name">${f.name}</span>
+      <span class="fi-size">${fmtSize(f.size)}</span>
+    </div>`).join('');
+}
+function fileIcon(name){
+  const ext=(name.split('.').pop()||'').toLowerCase();
+  const s=(d)=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const map={
+    pdf:s('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>'),
+    jpg:s('<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'),
+    jpeg:s('<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'),
+    png:s('<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'),
+    gif:s('<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'),
+    mp4:s('<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>'),
+    mp3:s('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
+    zip:s('<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>'),
+    cvault:s('<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+    cvault_zip:s('<rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>'),
+    txt:s('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>'),
+    doc:s('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>'),
+    docx:s('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>'),
+    py:s('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>'),
+    js:s('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>'),
+    json:s('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>'),
+    csv:s('<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'),
+    exe:s('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06A1.65 1.65 0 0 0 15 19.4"/>'),
+    dmg:s('<rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8"/>')
+  };
+  return map[ext]||s('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>');
+}
+function fmtSize(b){
+  if(b<1024)return b+'B';
+  if(b<1024*1024)return (b/1024).toFixed(1)+'KB';
+  if(b<1024**3)return (b/1024/1024).toFixed(1)+'MB';
+  return (b/1024**3).toFixed(2)+'GB';
+}
+
+function clearText(inputId,outId){
+  const inp=document.getElementById(inputId);
+  if(inp)inp.value='';
+  const out=document.getElementById(outId);
+  if(out)out.style.display='none';
+}
+
+function copyText(id){
+  const el=document.getElementById(id);
+  navigator.clipboard.writeText(el.textContent.trim()).then(()=>toast('Copied to clipboard!','success')).catch(()=>toast('Copy failed','error'));
+}
+
+function downloadTxt(id,filename){
+  const text=document.getElementById(id).textContent;
+  const a=document.createElement('a');
+  a.href='data:text/plain;charset=utf-8,'+encodeURIComponent(text);
+  a.download=filename;
+  a.click();
+}
+
+function showProgress(wrapId,pbId,plId,pct,label){
+  const wrap=document.getElementById(wrapId);
+  if(wrap){wrap.classList.add('active');}
+  const pb=document.getElementById(pbId);
+  if(pb)pb.style.width=pct+'%';
+  const pl=document.getElementById(plId);
+  if(pl)pl.textContent=label;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  TEXT CIPHER
+// ════════════════════════════════════════════════════════════════════════════
+async function encryptText(){
+  const text=document.getElementById('t-plain').value.trim();
+  const pw=document.getElementById('t-enc-pw').value;
+  const profile=document.querySelector('#t-profile-grid .sel')?.dataset.p||'standard';
+  if(!text)return toast('Please enter some text.','error');
+  if(!pw)return toast('Password is required.','error');
+  const d=await api('/api/encrypt/text',{method:'POST',body:JSON.stringify({text,password:pw,profile})});
+  if(d.ok){
+    const out=document.getElementById('t-enc-out');
+    document.getElementById('t-enc-result').textContent=d.token;
+    out.style.display='block';
+    toast('Text encrypted successfully!','success');
+  } else {
+    toast(d.error,'error');
+  }
+}
+
+async function decryptText(){
+  const token=document.getElementById('t-token').value.trim();
+  const pw=document.getElementById('t-dec-pw').value;
+  if(!token)return toast('Please paste an encrypted token.','error');
+  if(!pw)return toast('Password is required.','error');
+  const d=await api('/api/decrypt/text',{method:'POST',body:JSON.stringify({token,password:pw})});
+  if(d.ok){
+    const out=document.getElementById('t-dec-out');
+    document.getElementById('t-dec-result').textContent=d.text;
+    out.style.display='block';
+    toast('Text decrypted successfully!','success');
+  } else {
+    toast(d.error,'error');
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  FILE VAULT
+// ════════════════════════════════════════════════════════════════════════════
+async function encryptFile(){
+  const input=document.getElementById('f-enc-input');
+  const pw=document.getElementById('f-enc-pw').value;
+  const profile=document.getElementById('f-enc-profile').value;
+  const compress=document.getElementById('f-compress').checked;
+  if(!input.files.length)return toast('Select a file first.','error');
+  if(!pw)return toast('Password is required.','error');
+
+  showProgress('f-enc-prog','f-enc-pb','f-enc-pl',30,'Encrypting…');
+  const fd=new FormData();
+  fd.append('file',input.files[0]);
+  fd.append('password',pw);
+  fd.append('profile',profile);
+  fd.append('compress',compress);
+
+  const r=await fetch('/api/encrypt/file',{method:'POST',body:fd});
+  const d=await r.json();
+  showProgress('f-enc-prog','f-enc-pb','f-enc-pl',100,'Done!');
+
+  if(d.ok){
+    toast(`Encrypted: ${d.filename} (${fmtSize(d.encrypted_size)})  ↓ downloading…`,'success',5000);
+    triggerDownload(d.download_url,d.filename);
+  } else {
+    toast(d.error,'error');
+    showProgress('f-enc-prog','f-enc-pb','f-enc-pl',0,'');
+  }
+}
+
+async function decryptFile(){
+  const input=document.getElementById('f-dec-input');
+  const pw=document.getElementById('f-dec-pw').value;
+  if(!input.files.length)return toast('Select a .cvault file first.','error');
+  if(!pw)return toast('Password is required.','error');
+
+  showProgress('f-dec-prog','f-dec-pb','f-dec-pl',30,'Decrypting…');
+  const fd=new FormData();
+  fd.append('file',input.files[0]);
+  fd.append('password',pw);
+
+  const r=await fetch('/api/decrypt/file',{method:'POST',body:fd});
+  const d=await r.json();
+  showProgress('f-dec-prog','f-dec-pb','f-dec-pl',100,'Done!');
+
+  if(d.ok){
+    toast(`Decrypted: ${d.filename} \u2014 Hash ${d.hash_verified?'Verified':'Warning'}  \u2193 downloading\u2026`,'success',5000);
+    triggerDownload(d.download_url,d.filename);
+  } else {
+    toast(d.error,'error');
+    showProgress('f-dec-prog','f-dec-pb','f-dec-pl',0,'');
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  ARCHIVE
+// ════════════════════════════════════════════════════════════════════════════
+async function createArchive(){
+  const input=document.getElementById('a-files');
+  const pw=document.getElementById('a-pw').value;
+  const name=document.getElementById('a-name').value.trim()||'archive';
+  const profile=document.getElementById('a-profile').value;
+  const compress=document.getElementById('a-compress').checked;
+  if(!input.files.length)return toast('Add at least one file.','error');
+  if(!pw)return toast('Password is required.','error');
+
+  const fd=new FormData();
+  Array.from(input.files).forEach(f=>fd.append('files',f));
+  fd.append('password',pw);
+  fd.append('archive_name',name);
+  fd.append('profile',profile);
+  fd.append('compress',compress);
+
+  const btn=event.target;
+  btn.disabled=true;btn.innerHTML='<span class="spin"></span> Archiving…';
+  const r=await fetch('/api/archive/create',{method:'POST',body:fd});
+  const d=await r.json();
+  btn.disabled=false;btn.innerHTML='<span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span> Create Archive';
+
+  if(d.ok){
+    toast(`Archive created: ${d.filename} (${fmtSize(d.size_bytes)}) x${d.file_count} files`,'success',5000);
+    triggerDownload(d.download_url,d.filename);
+  } else {
+    toast(d.error,'error');
+  }
+}
+
+async function extractArchive(){
+  const input=document.getElementById('a-ext-file');
+  const pw=document.getElementById('a-ext-pw').value;
+  if(!input.files.length)return toast('Select a .cvault_zip file.','error');
+  if(!pw)return toast('Password is required.','error');
+
+  const fd=new FormData();
+  fd.append('file',input.files[0]);
+  fd.append('password',pw);
+
+  const btn=event.target;
+  btn.disabled=true;btn.innerHTML='<span class="spin"></span> Extracting…';
+  const r=await fetch('/api/archive/extract',{method:'POST',body:fd});
+  const d=await r.json();
+  btn.disabled=false;btn.innerHTML='<span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span> Extract Archive';
+
+  if(d.ok){
+    const out=document.getElementById('a-ext-result');
+    document.getElementById('a-ext-list-out').textContent=d.files_extracted.join('\n');
+    out.style.display='block';
+    toast(`Extracted ${d.total} files — downloading zip…`,'success',5000);
+    triggerDownload(d.download_url,d.download_url.split('/').pop());
+  } else {
+    toast(d.error,'error');
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  CLIPBOARD
+// ════════════════════════════════════════════════════════════════════════════
+function clipTab(idx){
+  document.querySelectorAll('.clip-tab').forEach((t,i)=>t.classList.toggle('active',i===idx));
+  document.getElementById('clip-enc-pane').style.display=idx===0?'':'none';
+  document.getElementById('clip-dec-pane').style.display=idx===1?'':'none';
+}
+
+async function clipEncrypt(){
+  const text=document.getElementById('clip-text').value;
+  const pw=document.getElementById('clip-enc-pw').value;
+  const profile=document.getElementById('clip-profile').value;
+  if(!text)return toast('Enter text to encrypt.','error');
+  if(!pw)return toast('Password is required.','error');
+
+  const d=await api('/api/clipboard/encrypt',{method:'POST',body:JSON.stringify({text,password:pw,profile})});
+  if(d.ok){
+    document.getElementById('clip-enc-result').textContent=d.token;
+    document.getElementById('clip-enc-out').style.display='block';
+    navigator.clipboard.writeText(d.token).catch(()=>{});
+    toast('Encrypted & copied to clipboard!','success');
+  } else {
+    toast(d.error,'error');
+  }
+}
+
+async function clipDecrypt(){
+  const token=document.getElementById('clip-token').value.trim();
+  const pw=document.getElementById('clip-dec-pw').value;
+  if(!token)return toast('Paste an encrypted token.','error');
+  if(!pw)return toast('Password is required.','error');
+
+  const d=await api('/api/clipboard/decrypt',{method:'POST',body:JSON.stringify({token,password:pw})});
+  if(d.ok){
+    document.getElementById('clip-dec-result').textContent=d.text;
+    document.getElementById('clip-dec-out').style.display='block';
+    toast('Decrypted!','success');
+  } else {
+    toast(d.error,'error');
+  }
+}
+
+async function pasteClipboard(){
+  try{
+    const text=await navigator.clipboard.readText();
+    document.getElementById('clip-text').value=text;
+    toast('Pasted from clipboard.','info');
+  }catch{toast('Clipboard access denied — paste manually.','error');}
+}
+
+async function pasteClipboardDec(){
+  try{
+    const text=await navigator.clipboard.readText();
+    document.getElementById('clip-token').value=text;
+    toast('Pasted token from clipboard.','info');
+  }catch{toast('Clipboard access denied.','error');}
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  AUDIT TRAIL
+// ════════════════════════════════════════════════════════════════════════════
+let auditStatusFilter=null;
+async function loadAudit(){
+  let url='/api/audit/logs?limit=200';
+  if(auditStatusFilter) url+=`&status=${auditStatusFilter}`;
+  const d=await api(url);
+  if(!d.ok) return;
+
+  const s=d.stats||{};
+  const byStatus=s.by_status||{};
+  const byAction=s.by_action||{};
+  document.getElementById('as-total').textContent=s.total||0;
+  document.getElementById('as-ok').textContent=byStatus.success||0;
+  document.getElementById('as-fail').textContent=byStatus.failure||0;
+  document.getElementById('as-types').textContent=Object.keys(byAction).length;
+
+  const tbody=document.getElementById('audit-body');
+  if(!d.logs||!d.logs.length){
+    tbody.innerHTML='<tr><td colspan="6"><div class="empty-state"><span class="es-icon icon icon-xl" style="color:var(--text3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>No logs yet.</div></td></tr>';
+    return;
+  }
+  const si=(d)=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const iconMap={
+    encrypt_text:si('<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+    decrypt_text:si('<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>'),
+    encrypt_file:si('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'),
+    decrypt_file:si('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>'),
+    create_archive:si('<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>'),
+    extract_archive:si('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>'),
+    clipboard_encrypt:si('<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>'),
+    clipboard_decrypt:si('<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>'),
+    compare_files:si('<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'),
+    create_backup:si('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>'),
+    delete_backup:si('<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),
+    audit_clear:si('<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>')
+  };
+  const defaultIcon=si('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82"/>');
+  tbody.innerHTML=d.logs.map((l,i)=>`
+    <tr>
+      <td style="color:var(--text3);font-size:11px">${i+1}</td>
+      <td style="font-family:var(--mono);font-size:11px;white-space:nowrap">${l.timestamp||'—'}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:7px">
+          <div class="audit-row-icon" style="background:var(--bg3)">${iconMap[l.action]||defaultIcon}</div>
+          <span style="font-weight:500">${(l.action||'').replace(/_/g,' ')}</span>
+        </div>
+      </td>
+      <td><span class="badge badge-${l.status==='success'?'success':'failure'}">${l.status||'—'}</span></td>
+      <td style="font-size:11px;color:var(--text3);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${l.detail||''}">${l.detail||'—'}</td>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--text3)">${l.ip||'—'}</td>
+    </tr>`).join('');
+}
+
+function auditFilter(btn,status){
+  auditStatusFilter=status;
+  document.querySelectorAll('.audit-filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  loadAudit();
+}
+
+async function clearAudit(){
+  if(!confirm('Clear all audit logs?')) return;
+  const d=await api('/api/audit/clear',{method:'POST'});
+  if(d.ok){toast(`Cleared ${d.cleared} log entries.`,'success');loadAudit();}
+  else toast(d.error,'error');
+}
+
+function exportAudit(fmt){
+  window.open(`/api/audit/export?fmt=${fmt}`,'_blank');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  BACKUP MANAGER
+// ════════════════════════════════════════════════════════════════════════════
+async function loadBackups(){
+  const d=await api('/api/backups');
+  if(!d.ok) return;
+  const s=d.stats||{};
+  document.getElementById('bk-count').textContent=s.total||0;
+  document.getElementById('bk-size').textContent=fmtSize(s.total_bytes||0);
+  document.getElementById('bk-tags').textContent=s.unique_tags||0;
+
+  const grid=document.getElementById('backup-grid');
+  if(!d.backups||!d.backups.length){
+    grid.innerHTML='<div class="empty-state" style="grid-column:1/-1"><span class="es-icon icon icon-xl" style="color:var(--text3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span>No backups yet.</div>';
+    return;
+  }
+  const bkSvg='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>';
+  const dlSvg='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+  const trashSvg='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+  const clockSvg='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
+  grid.innerHTML=d.backups.map(b=>`
+    <div class="backup-card">
+      <div class="bc-header">
+        <span class="bc-icon">${bkSvg}</span>
+        <div style="flex:1">
+          <div class="bc-name">${b.label||b.id}</div>
+          <div class="bc-size">${fmtSize(b.size_bytes||0)} · ${b.filename||''}</div>
+        </div>
+      </div>
+      <div class="bc-tags">${(b.tags||[]).map(t=>`<span class="bc-tag">${t}</span>`).join('')}</div>
+      <div class="bc-date">${clockSvg} ${b.created_at||'—'}</div>
+      <div class="bc-actions">
+        <button class="btn btn-ghost btn-sm" onclick='downloadBackup("${b.id}","${b.filename||b.id}")'>${dlSvg} Download</button>
+        <button class="btn btn-danger btn-sm" onclick='deleteBackup("${b.id}")'>${trashSvg}</button>
+      </div>
+    </div>`).join('');
+}
+
+async function createBackup(){
+  const fileInput=document.getElementById('bk-file');
+  const label=document.getElementById('bk-label').value.trim();
+  const tags=document.getElementById('bk-tags-in').value.trim();
+  if(!fileInput.files.length)return toast('Select a file first.','error');
+
+  const fd=new FormData();
+  fd.append('file',fileInput.files[0]);
+  if(label)fd.append('label',label);
+  if(tags)fd.append('tags',tags);
+
+  const r=await fetch('/api/backups/create',{method:'POST',body:fd});
+  const d=await r.json();
+  if(d.ok){toast('Backup created!','success');loadBackups();}
+  else toast(d.error,'error');
+}
+
+async function deleteBackup(id){
+  if(!confirm('Delete this backup?')) return;
+  const d=await api(`/api/backups/${id}/delete`,{method:'POST'});
+  if(d.ok){toast('Backup deleted.','success');loadBackups();}
+  else toast(d.error,'error');
+}
+
+function downloadBackup(id,filename){
+  triggerDownload(`/api/download/${filename}`,filename);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  FILE COMPARE
+// ════════════════════════════════════════════════════════════════════════════
+async function compareFiles(){
+  const a=document.getElementById('cmp-a').files[0];
+  const b=document.getElementById('cmp-b').files[0];
+  if(!a||!b)return toast('Select both File A and File B.','error');
+
+  const btn=event.target;
+  btn.disabled=true;btn.innerHTML='<span class="spin"></span> Comparing…';
+
+  const fd=new FormData();
+  fd.append('file_a',a);
+  fd.append('file_b',b);
+
+  const r=await fetch('/api/compare/files',{method:'POST',body:fd});
+  const d=await r.json();
+  btn.disabled=false;btn.innerHTML='<span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span> Compare Files';
+
+  if(!d.ok)return toast(d.error,'error');
+
+  const match=d.identical;
+  const banner=document.getElementById('cmp-match-banner');
+  banner.textContent=match?'Files are IDENTICAL':'Files are DIFFERENT';
+  banner.style.background=match?'var(--green3)':'var(--red3)';
+  banner.style.color=match?'var(--green)':'var(--red)';
+
+  document.getElementById('cmp-sz-a').textContent=fmtSize(d.size_a||0);
+  document.getElementById('cmp-sz-b').textContent=fmtSize(d.size_b||0);
+  const diff=(d.size_b||0)-(d.size_a||0);
+  const diffEl=document.getElementById('cmp-sz-diff');
+  diffEl.textContent=(diff>0?'+':'')+fmtSize(Math.abs(diff));
+  diffEl.style.color=diff===0?'var(--green)':'var(--yellow)';
+
+  const hashes=document.getElementById('cmp-hashes');
+  hashes.innerHTML=(d.hashes||[]).map(h=>`
+    <div class="hash-row">
+      <span class="hash-algo">${h.algo}</span>
+      <span class="hash-val" title="${h.hash_a}">${h.hash_a}</span>
+      <span class="match-badge ${h.match?'match-yes':'match-no'}">${h.match?'MATCH':'DIFF'}</span>
+    </div>`).join('');
+
+  document.getElementById('cmp-result').style.display='block';
+}
+
+async function fingerprintFile(){
+  const a=document.getElementById('cmp-a').files[0];
+  if(!a)return toast('Select File A first.','error');
+  const fd=new FormData();
+  fd.append('file',a);
+
+  const btn=event.target;
+  btn.disabled=true;btn.innerHTML='<span class="spin"></span>';
+  const r=await fetch('/api/file/fingerprint',{method:'POST',body:fd});
+  const d=await r.json();
+  btn.disabled=false;btn.innerHTML='<span class="icon icon-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span> Single Fingerprint';
+
+  if(!d.ok)return toast(d.error,'error');
+
+  const hashes=document.getElementById('cmp-hashes');
+  hashes.innerHTML=Object.entries(d.hashes||{}).map(([algo,hash])=>`
+    <div class="hash-row">
+      <span class="hash-algo">${algo}</span>
+      <span class="hash-val">${hash}</span>
+    </div>`).join('');
+
+  document.getElementById('cmp-match-banner').textContent=d.filename+' \u2014 '+fmtSize(d.size_bytes||0);
+  document.getElementById('cmp-match-banner').style.background='var(--cyan3)';
+  document.getElementById('cmp-match-banner').style.color='var(--cyan)';
+  document.getElementById('cmp-result').style.display='block';
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  SECURITY PROFILES
+// ════════════════════════════════════════════════════════════════════════════
+async function loadProfiles(){
+  const d=await api('/api/profiles');
+  if(!d.ok) return;
+  const body=document.getElementById('profiles-body');
+  const pSvg=(d)=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const icons={
+    light:pSvg('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="currentColor" stroke="currentColor"/>'),
+    standard:pSvg('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'),
+    high:pSvg('<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+    paranoid:pSvg('<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>')
+  };
+  const defaultPIcon=pSvg('<circle cx="12" cy="12" r="3"/>');
+  body.innerHTML=Object.entries(d.profiles).map(([key,p])=>`
+    <div class="profile-detail">
+      <div class="pd-header">
+        <div class="pd-dot" style="background:${p.color};box-shadow:0 0 10px ${p.color}"></div>
+        <div>
+          <div class="pd-name">${icons[key]||defaultPIcon} ${p.label}</div>
+          <div class="pd-desc">${p.description}</div>
+        </div>
+      </div>
+      <div class="pd-props">
+        <div class="pd-prop">
+          <div class="pd-prop-val" style="color:${p.color}">${(p.iterations/1000).toFixed(0)}k</div>
+          <div class="pd-prop-lbl">PBKDF2 Iterations</div>
+        </div>
+        <div class="pd-prop">
+          <div class="pd-prop-val" style="color:${p.color}">${p.salt_size*8}b</div>
+          <div class="pd-prop-lbl">Salt Size</div>
+        </div>
+        <div class="pd-prop">
+          <div class="pd-prop-val" style="color:${p.color}">${p.key_size*8}b</div>
+          <div class="pd-prop-lbl">Key Size (AES)</div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Download helper ────────────────────────────────────────────────────────
+function triggerDownload(url,filename){
+  const a=document.createElement('a');
+  a.href=url;a.download=filename||'download';
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>a.remove(),1000);
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+(async()=>{
+  try{
+    const d=await api('/api/system/info');
+    if(d.ok) toast(`CryptoVault ready · Python ${d.python} · ${d.platform}`,'info',4000);
+  }catch{}
+})();
+</script>
+</body>
+</html>
